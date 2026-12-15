@@ -1,0 +1,52 @@
+@Lab1_RestAPI_HostAddress = http://localhost:5015
+
+GET {{Lab1_RestAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+
+GET {{Lab1_RestAPI_HostAddress}}/api/documents
+Accept: application/json
+
+###
+
+POST {{Lab1_RestAPI_HostAddress}}/api/documents
+Content-Type: application/json
+
+{
+  "title": "«в≥т з лабораторноњ",
+  "content": "“екст лабораторноњ роботи номер 1",
+  "createdAt": "2026-10-11T00:00:00",
+  "typeIds": []
+}
+###ƒокументи (/api/documents):
+
+# GET /api/documents Ч отримати список ус≥х документ≥в.
+
+# GET /api/documents/{id} Ч отримати документ за ID.
+
+# POST /api/documents Ч додати новий документ.
+
+# PUT /api/documents/{id} Ч оновити документ.
+
+# DELETE /api/documents Ч видалити вс≥ документи.
+
+# DELETE /api/documents/{id} Ч видалити документ за ID.
+
+# GET /api/documents/by-type/{typeId} Ч отримати вс≥ документи певного типу
+
+
+# “ипи документ≥в (/api/documenttypes):
+
+# GET /api/documenttypes Ч отримати вс≥ типи.
+
+# GET /api/documenttypes/{id} Ч отримати тип за ID.
+
+# POST /api/documenttypes Ч додати новий тип.
+
+# PUT /api/documenttypes/{id} Ч оновити тип.
+
+# DELETE /api/documenttypes Ч видалити вс≥ типи.
+
+# DELETE /api/documenttypes/{id} Ч видалити тип за ID.
+
+# GET /api/documenttypes/{typeId}/documents Ч отримати вс≥ документи, що належать до цього типу.

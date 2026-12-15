@@ -1,0 +1,183 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document Management System — Клієнт API</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <header class="app-header">
+        <div class="container header-content">
+            <div>
+                <h1>Document Management System</h1>
+                <p class="subtitle">Клієнтська частина для управління документами та їх типами (Fetch API)</p>
+            </div>
+            <div class="api-info">
+                <span class="badge" id="maxItemsBadge">Max items: —</span>
+                <span class="badge badge-warning hidden" id="totalCountBadge">Total in DB: —</span>
+                <button type="button" class="btn btn-secondary" id="refreshAllBtn">Оновити все</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container main-layout">
+        <div id="alertBox" class="alert hidden" role="alert"></div>
+
+        <nav class="tabs" aria-label="Розділи системи">
+            <button type="button" class="tab-btn active" data-tab="documents">Документи</button>
+            <button type="button" class="tab-btn" data-tab="types">Типи документів</button>
+        </nav>
+
+        <section id="documentsTab" class="tab-panel active">
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 id="docFormTitle">Створити документ</h2>
+                        <button type="button" class="btn btn-link hidden" id="cancelDocEditBtn">Скасувати редагування</button>
+                    </div>
+                    <form id="documentForm" novalidate>
+                        <input type="hidden" id="docId" />
+
+                        <div class="form-group">
+                            <label for="docTitle">Назва документа *</label>
+                            <input type="text" id="docTitle" maxlength="150" placeholder="Наприклад: Договір на супровід ПЗ" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="docContent">Вміст документа *</label>
+                            <textarea id="docContent" rows="4" placeholder="Введіть текст документа..." required></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="docCreatedAt">Дата та час створення *</label>
+                            <input type="datetime-local" id="docCreatedAt" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Типи документа (зв'язок «багато-до-багатьох»)</label>
+                            <div id="docTypesCheckboxes" class="checkbox-list">
+                                <span class="muted">Завантаження типів...</span>
+                            </div>
+                            <div class="pagination-bar pagination-compact" id="formDocTypesPagination">
+                                <button type="button" class="btn btn-secondary btn-sm" id="prevFormDocTypesBtn">Попередня</button>
+                                <span class="muted" id="formDocTypesPageInfo">Сторінка 1 із 1</span>
+                                <button type="button" class="btn btn-secondary btn-sm" id="nextFormDocTypesBtn">Наступна</button>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="docSubmitBtn">Додати документ</button>
+                            <button type="reset" class="btn btn-secondary" id="docResetBtn">Очистити</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Список документів</h2>
+                        <span class="muted" id="docsCountLabel">0 записів</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <div class="pagination-bar" id="docsPagination">
+                            <button type="button" class="btn btn-secondary btn-sm" id="prevDocsPageBtn">Попередня</button>
+                            <span class="muted" id="docsPageInfo">Сторінка 1</span>
+                            <button type="button" class="btn btn-secondary btn-sm" id="nextDocsPageBtn">Наступна</button>
+                        </div>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Назва</th>
+                                    <th>Дата створення</th>
+                                    <th>Типи</th>
+                                    <th>Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody id="documentsTableBody">
+                                <tr>
+                                    <td colspan="4" class="muted center">Завантаження документів...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card details-card hidden" id="docDetailsCard">
+                <div class="card-header">
+                    <h3 id="docDetailsTitle">Деталі документа</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" id="closeDocDetailsBtn">Закрити</button>
+                </div>
+                <div id="docDetailsBody"></div>
+            </div>
+        </section>
+
+        <section id="typesTab" class="tab-panel">
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 id="typeFormTitle">Створити тип документа</h2>
+                        <button type="button" class="btn btn-link hidden" id="cancelTypeEditBtn">Скасувати редагування</button>
+                    </div>
+                    <form id="typeForm" novalidate>
+                        <input type="hidden" id="typeId" />
+
+                        <div class="form-group">
+                            <label for="typeName">Назва типу * (2–100 символів)</label>
+                            <input type="text" id="typeName" minlength="2" maxlength="100" placeholder="Наприклад: Договір" required />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="typeDescription">Опис типу (до 300 символів)</label>
+                            <textarea id="typeDescription" rows="3" maxlength="300" placeholder="Короткий опис категорії..."></textarea>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="typeSubmitBtn">Додати тип</button>
+                            <button type="reset" class="btn btn-secondary" id="typeResetBtn">Очистити</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Список типів документів</h2>
+                        <span class="muted" id="typesCountLabel">0 записів</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <div class="pagination-bar" id="typesPagination">
+                            <button type="button" class="btn btn-secondary btn-sm" id="prevTypesPageBtn">Попередня</button>
+                            <span class="muted" id="typesPageInfo">Сторінка 1</span>
+                            <button type="button" class="btn btn-secondary btn-sm" id="nextTypesPageBtn">Наступна</button>
+                        </div>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Назва</th>
+                                    <th>Опис</th>
+                                    <th>Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody id="typesTableBody">
+                                <tr>
+                                    <td colspan="3" class="muted center">Завантаження типів...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card details-card hidden" id="typeDocsCard">
+                <div class="card-header">
+                    <h3 id="typeDocsTitle">Документи обраного типу</h3>
+                    <button type="button" class="btn btn-secondary btn-sm" id="closeTypeDocsBtn">Закрити</button>
+                </div>
+                <div id="typeDocsBody"></div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>
