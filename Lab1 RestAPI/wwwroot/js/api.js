@@ -95,7 +95,7 @@ export async function fetchDocumentsByType(typeId) {
     return Array.isArray(data) ? data : [];
 }
 
-// --- Documents ---
+// --- Documents & Workflow ---
 
 export async function fetchDocumentsPaged(page = 1) {
     return apiRequest(`/Documents/paged?page=${page}`);
@@ -128,5 +128,25 @@ export async function updateDocument(id, payload) {
 export async function deleteDocument(id) {
     return apiRequest(`/Documents/${id}`, {
         method: "DELETE"
+    });
+}
+
+export async function submitDocumentForReview(id) {
+    return apiRequest(`/Documents/${id}/submit-review`, {
+        method: "POST"
+    });
+}
+
+export async function addDocumentReview(id, payload) {
+    return apiRequest(`/Documents/${id}/reviews`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+    });
+}
+
+export async function reopenDocumentForRevision(id, reason) {
+    return apiRequest(`/Documents/${id}/reopen`, {
+        method: "POST",
+        body: JSON.stringify({ reason })
     });
 }

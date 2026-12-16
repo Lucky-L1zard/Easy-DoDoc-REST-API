@@ -1,5 +1,28 @@
 ﻿import { els, formatDisplayDate, state } from "./state.js";
 
+function normalizeStatusName(status) {
+    if (typeof status === "number") {
+        const map = { 0: "Draft", 1: "InReview", 2: "Approved", 3: "Rejected" };
+        return map[status] ?? String(status);
+    }
+    return status || "Draft";
+}
+
+function normalizeDecisionName(decision) {
+    if (typeof decision === "number") {
+        return decision === 1 ? "Approved" : decision === 2 ? "Rejected" : String(decision);
+    }
+    return decision || "Approved";
+}
+
+function createStatusBadge(status) {
+    const name = normalizeStatusName(status);
+    const span = document.createElement("span");
+    span.className = `status-badge status-${name.toLowerCase()}`;
+    span.textContent = name;
+    return span;
+}
+
 export function updateHeaderBadges() {
     const activeTab = document.querySelector(".tab-btn.active")?.dataset.tab || "documents";
     const currentMeta = activeTab === "types" ? state.pagination.types : state.pagination.documents;
@@ -101,9 +124,22 @@ export function getSelectedTypeIdsFromForm() {
     return Array.from(state.selectedTypeIds);
 }
 
+function getFilteredDocuments() {
+    const statusFilter = state.filters.status || "ALL";
+    const query = (state.filters.search || "").trim().toLowerCase();
+
+    return state.documents.filter(doc => {
+        const docStatus = normalizeStatusName(doc.status);
+        const matchesStatus = statusFilter === "ALL" || docStatus === statusFilter;
+        const matchesSearch = !query || (doc.title || "").toLowerCase().includes(query);
+        return matchesStatus && matchesSearch;
+    });
+}
+
 export function renderDocumentsTable(handlers) {
     const meta = state.pagination.documents;
-    els.docsCountLabel.textContent = formatCountLabel(state.documents.length, meta, "документів");
+    const filteredDocs = getFilteredDocuments();
+    els.docsCountLabel.textContent = formatCountLabel(filteredDocs.length, meta, "документів");
 
     const listCard = els.documentsTableBody.closest(".card");
     if (listCard) {
@@ -113,24 +149,28 @@ export function renderDocumentsTable(handlers) {
     renderPaginationControls(meta, els.prevDocsPageBtn, els.nextDocsPageBtn, els.docsPageInfo);
     els.documentsTableBody.innerHTML = "";
 
-    if (state.documents.length === 0) {
+    if (filteredDocs.length === 0) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 4;
+        td.colSpan = 5;
         td.className = "muted center";
-        td.textContent = "Документів на цій сторінці немає.";
+        td.textContent = "Документів за заданими умовами немає.";
         tr.appendChild(td);
         els.documentsTableBody.appendChild(tr);
         return;
     }
 
-    state.documents.forEach(doc => {
+    filteredDocs.forEach(doc => {
         const tr = document.createElement("tr");
+        tr.dataset.docId = doc.id;
 
         const tdTitle = document.createElement("td");
         const strongTitle = document.createElement("strong");
         strongTitle.textContent = doc.title;
         tdTitle.appendChild(strongTitle);
+
+        const tdStatus = document.createElement("td");
+        tdStatus.appendChild(createStatusBadge(doc.status));
 
         const tdDate = document.createElement("td");
         tdDate.textContent = formatDisplayDate(doc.createdAt);
@@ -179,6 +219,7 @@ export function renderDocumentsTable(handlers) {
         tdActions.appendChild(actionsDiv);
 
         tr.appendChild(tdTitle);
+        tr.appendChild(tdStatus);
         tr.appendChild(tdDate);
         tr.appendChild(tdTypes);
         tr.appendChild(tdActions);
@@ -262,6 +303,10 @@ export function renderDocumentDetailsCard(doc, types) {
     pId.innerHTML = "<strong>ID:</strong> ";
     pId.appendChild(document.createTextNode(doc.id));
 
+    const pStatus = document.createElement("p");
+    pStatus.innerHTML = "<strong>Статус:</strong> ";
+    pStatus.appendChild(createStatusBadge(doc.status));
+
     const pDate = document.createElement("p");
     pDate.innerHTML = "<strong>Дата створення:</strong> ";
     pDate.appendChild(document.createTextNode(formatDisplayDate(doc.createdAt)));
@@ -287,8 +332,33 @@ export function renderDocumentDetailsCard(doc, types) {
         });
     }
 
-    els.docDetailsBody.append(pId, pDate, pContent, pTypes);
+    els.docDetailsBody.append(pId, pStatus, pDate, pContent, pTypes);
+    renderReviewsList(doc.reviews || []);
     els.docDetailsCard.classList.remove("hidden");
+}
+
+function renderReviewsList(reviews) {
+    if (!els.docReviewsList) return;
+    els.docReviewsList.innerHTML = "";
+
+    if (!reviews || reviews.length === 0) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.textContent = "Рецензій ще немає.";
+        els.docReviewsList.appendChild(p);
+        return;
+    }
+
+    const ul = document.createElement("ul");
+    ul.className = "reviews-list";
+    reviews.forEach(rev => {
+        const li = document.createElement("li");
+        const decision = normalizeDecisionName(rev.decision);
+        const commentPart = rev.comment ? ` — «${rev.comment}»` : "";
+        li.textContent = `${rev.reviewerName} [${decision}]${commentPart}`;
+        ul.appendChild(li);
+    });
+    els.docReviewsList.appendChild(ul);
 }
 
 export function renderTypeDocumentsCard(type, docs) {

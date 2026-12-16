@@ -1,4 +1,5 @@
 ﻿import {
+    addDocumentReview,
     createDocument,
     createDocumentType,
     deleteDocument,
@@ -8,6 +9,8 @@
     fetchDocumentsPaged,
     fetchDocumentTypesPaged,
     fetchTypesByDocument,
+    reopenDocumentForRevision,
+    submitDocumentForReview,
     updateDocument,
     updateDocumentType
 } from "./api.js";
@@ -136,17 +139,12 @@ async function handleDocumentSubmit(event) {
     event.stopPropagation();
     hideAlert();
 
-    const idEl = document.getElementById("docId");
-    const titleEl = document.getElementById("docTitle");
-    const contentEl = document.getElementById("docContent");
-    const createdAtEl = document.getElementById("docCreatedAt");
-
-    const id = idEl?.value.trim() || "";
+    const id = els.docId?.value.trim() || "";
 
     try {
-        const title = titleEl?.value.trim() || "";
-        const content = contentEl?.value.trim() || "";
-        const rawDate = createdAtEl?.value || "";
+        const title = els.docTitle?.value.trim() || "";
+        const content = els.docContent?.value.trim() || "";
+        const rawDate = els.docCreatedAt?.value || "";
         const typeIds = getSelectedTypeIdsFromForm();
 
         if (!title) {
@@ -230,18 +228,76 @@ async function handleViewDocumentDetails(id) {
     }
 }
 
+async function handleSubmitForReview() {
+    hideAlert();
+    if (!state.activeDetailsDocId) return;
+
+    try {
+        await submitDocumentForReview(state.activeDetailsDocId);
+        showAlert("Документ подано на погодження (InReview).");
+        await Promise.all([loadDocuments(), refreshDocumentDetailsIfOpen(state.activeDetailsDocId)]);
+    } catch (err) {
+        reportError("Помилка подання документа на погодження", err);
+    }
+}
+
+async function handleReviewSubmit(event) {
+    event.preventDefault();
+    hideAlert();
+    if (!state.activeDetailsDocId) return;
+
+    try {
+        const reviewerName = els.reviewerNameInput?.value.trim() || "";
+        const decision = els.reviewDecisionSelect?.value || "Approved";
+        const comment = els.reviewCommentInput?.value.trim() || "";
+
+        if (!reviewerName) {
+            throw new Error("Вкажіть ім'я рецензента.");
+        }
+
+        await addDocumentReview(state.activeDetailsDocId, {
+            reviewerName,
+            decision,
+            comment
+        });
+
+        showAlert(`Рецензію збережено (${decision}).`);
+        if (els.reviewerNameInput) els.reviewerNameInput.value = "";
+        if (els.reviewCommentInput) els.reviewCommentInput.value = "";
+        await Promise.all([loadDocuments(), refreshDocumentDetailsIfOpen(state.activeDetailsDocId)]);
+    } catch (err) {
+        reportError("Помилка додавання рецензії", err);
+    }
+}
+
+async function handleReopenSubmit(event) {
+    event.preventDefault();
+    hideAlert();
+    if (!state.activeDetailsDocId) return;
+
+    try {
+        const reason = els.reopenReasonInput?.value.trim() || "";
+        await reopenDocumentForRevision(state.activeDetailsDocId, reason);
+        showAlert("Документ повернуто на доопрацювання (Draft).");
+        if (els.reopenReasonInput) els.reopenReasonInput.value = "";
+        await Promise.all([loadDocuments(), refreshDocumentDetailsIfOpen(state.activeDetailsDocId)]);
+    } catch (err) {
+        reportError("Помилка повернення документа на доопрацювання", err);
+    }
+}
+
 async function handleDeleteDocument(id, title) {
     hideAlert();
-    if (!confirm(`Видалити документ «${title}»?`)) return;
-
     try {
         await deleteDocument(id);
         showAlert(`Документ «${title}» видалено.`);
-        state.activeDetailsDocId = null;
+        if (state.activeDetailsDocId === id) {
+            state.activeDetailsDocId = null;
+            els.docDetailsCard?.classList.add("hidden");
+        }
         if (els.docId?.value === id) {
             resetDocumentForm();
         }
-        els.docDetailsCard?.classList.add("hidden");
         await Promise.all([loadDocuments(), loadDocumentTypes()]);
     } catch (err) {
         reportError("Помилка видалення документа", err);
@@ -287,8 +343,6 @@ function handleStartEditType(type) {
 
 async function handleDeleteType(id, name) {
     hideAlert();
-    if (!confirm(`Видалити тип документа «${name}»?`)) return;
-
     try {
         await deleteDocumentType(id);
         showAlert(`Тип документа «${name}» видалено.`);
@@ -362,6 +416,23 @@ document.addEventListener("DOMContentLoaded", () => {
     on(els.closeDocDetailsBtn, "click", () => {
         state.activeDetailsDocId = null;
         els.docDetailsCard?.classList.add("hidden");
+    });
+
+    on(els.submitForReviewBtn, "click", handleSubmitForReview);
+    on(els.toggleReviewFormBtn, "click", () => {
+        els.reviewForm?.classList.toggle("hidden");
+    });
+    on(els.reviewForm, "submit", handleReviewSubmit);
+    on(els.reopenForm, "submit", handleReopenSubmit);
+
+    on(els.docStatusFilter, "change", () => {
+        state.filters.status = els.docStatusFilter.value;
+        renderDocumentsTable(docTableHandlers);
+    });
+
+    on(els.docSearchInput, "input", () => {
+        state.filters.search = els.docSearchInput.value;
+        renderDocumentsTable(docTableHandlers);
     });
 
     on(els.prevFormDocTypesBtn, "click", async () => {

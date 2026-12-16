@@ -3,11 +3,16 @@
     documentTypes: [],
     selectedTypeIds: new Set(),
     activeDetailsDocId: null,
+    filters: {
+        status: "ALL",
+        search: ""
+    },
     pagination: {
         documents: { page: 1, totalPages: 1, maxReturned: null, totalCount: null },
         types: { page: 1, totalPages: 1, maxReturned: null, totalCount: null }
     }
 };
+
 function getEl(id) {
     const el = document.getElementById(id);
     if (!el) {
@@ -23,6 +28,8 @@ export const els = {
     refreshAllBtn: getEl("refreshAllBtn"),
 
     tabBtns: document.querySelectorAll(".tab-btn"),
+    tabDocumentsBtn: getEl("tabDocumentsBtn"),
+    tabTypesBtn: getEl("tabTypesBtn"),
     documentsTab: getEl("documentsTab"),
     typesTab: getEl("typesTab"),
 
@@ -37,15 +44,29 @@ export const els = {
     docContent: getEl("docContent"),
     docCreatedAt: getEl("docCreatedAt"),
     docTypesCheckboxes: getEl("docTypesCheckboxes"),
+    docStatusFilter: getEl("docStatusFilter"),
+    docSearchInput: getEl("docSearchInput"),
     documentsTableBody: getEl("documentsTableBody"),
     docsCountLabel: getEl("docsCountLabel"),
     docDetailsCard: getEl("docDetailsCard"),
     docDetailsTitle: getEl("docDetailsTitle"),
     docDetailsBody: getEl("docDetailsBody"),
     closeDocDetailsBtn: getEl("closeDocDetailsBtn"),
+    submitForReviewBtn: getEl("submitForReviewBtn"),
+    toggleReviewFormBtn: getEl("toggleReviewFormBtn"),
+    reviewForm: getEl("reviewForm"),
+    reviewerNameInput: getEl("reviewerNameInput"),
+    reviewDecisionSelect: getEl("reviewDecisionSelect"),
+    reviewCommentInput: getEl("reviewCommentInput"),
+    submitReviewBtn: getEl("submitReviewBtn"),
+    reopenForm: getEl("reopenForm"),
+    reopenReasonInput: getEl("reopenReasonInput"),
+    reopenDocBtn: getEl("reopenDocBtn"),
+    docReviewsList: getEl("docReviewsList"),
     prevDocsPageBtn: getEl("prevDocsPageBtn"),
     nextDocsPageBtn: getEl("nextDocsPageBtn"),
     docsPageInfo: getEl("docsPageInfo"),
+
     // Doc Types in Document Form
     prevFormDocTypesBtn: getEl("prevFormDocTypesBtn"),
     nextFormDocTypesBtn: getEl("nextFormDocTypesBtn"),

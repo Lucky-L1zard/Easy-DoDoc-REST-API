@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Document Management System — Клієнт API</title>
+    <title>Easy DoDoc — Система документообігу та погодження</title>
     <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
     <header class="app-header">
         <div class="container header-content">
             <div>
-                <h1>Document Management System</h1>
-                <p class="subtitle">Клієнтська частина для управління документами та їх типами (Fetch API)</p>
+                <h1>Easy DoDoc</h1>
+                <p class="subtitle">Управління документами, типами та процесом погодження (Fetch API)</p>
             </div>
             <div class="api-info">
                 <span class="badge" id="maxItemsBadge">Max items: —</span>
@@ -25,8 +25,8 @@
         <div id="alertBox" class="alert hidden" role="alert"></div>
 
         <nav class="tabs" aria-label="Розділи системи">
-            <button type="button" class="tab-btn active" data-tab="documents">Документи</button>
-            <button type="button" class="tab-btn" data-tab="types">Типи документів</button>
+            <button type="button" class="tab-btn active" id="tabDocumentsBtn" data-tab="documents">Документи</button>
+            <button type="button" class="tab-btn" id="tabTypesBtn" data-tab="types">Типи документів</button>
         </nav>
 
         <section id="documentsTab" class="tab-panel active">
@@ -78,16 +78,35 @@
                         <h2>Список документів</h2>
                         <span class="muted" id="docsCountLabel">0 записів</span>
                     </div>
+
+                    <div class="filter-bar" id="documentsFilterBar">
+                        <div class="filter-item">
+                            <label for="docStatusFilter">Фільтр за статусом</label>
+                            <select id="docStatusFilter" class="form-select">
+                                <option value="ALL">Усі статуси</option>
+                                <option value="Draft">Draft (Чернетка)</option>
+                                <option value="InReview">InReview (На погодженні)</option>
+                                <option value="Approved">Approved (Затверджено)</option>
+                                <option value="Rejected">Rejected (Відхилено)</option>
+                            </select>
+                        </div>
+                        <div class="filter-item">
+                            <label for="docSearchInput">Пошук за назвою</label>
+                            <input type="text" id="docSearchInput" placeholder="Введіть назву..." />
+                        </div>
+                    </div>
+
                     <div class="table-wrapper">
                         <div class="pagination-bar" id="docsPagination">
                             <button type="button" class="btn btn-secondary btn-sm" id="prevDocsPageBtn">Попередня</button>
                             <span class="muted" id="docsPageInfo">Сторінка 1</span>
                             <button type="button" class="btn btn-secondary btn-sm" id="nextDocsPageBtn">Наступна</button>
                         </div>
-                        <table class="data-table">
+                        <table class="data-table" id="documentsTable">
                             <thead>
                                 <tr>
                                     <th>Назва</th>
+                                    <th>Статус</th>
                                     <th>Дата створення</th>
                                     <th>Типи</th>
                                     <th>Дії</th>
@@ -95,7 +114,7 @@
                             </thead>
                             <tbody id="documentsTableBody">
                                 <tr>
-                                    <td colspan="4" class="muted center">Завантаження документів...</td>
+                                    <td colspan="5" class="muted center">Завантаження документів...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -109,6 +128,49 @@
                     <button type="button" class="btn btn-secondary btn-sm" id="closeDocDetailsBtn">Закрити</button>
                 </div>
                 <div id="docDetailsBody"></div>
+
+                <div class="workflow-actions" id="docWorkflowActions">
+                    <button type="button" class="btn btn-primary btn-sm" id="submitForReviewBtn">Подати на погодження</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="toggleReviewFormBtn">Форма рецензії</button>
+                </div>
+
+                <form id="reviewForm" class="sub-form hidden" novalidate>
+                    <h4>Винести рішення рецензента</h4>
+                    <div class="form-group">
+                        <label for="reviewerNameInput">Рецензент *</label>
+                        <input type="text" id="reviewerNameInput" placeholder="Наприклад: Олена Коваль" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="reviewDecisionSelect">Рішення *</label>
+                        <select id="reviewDecisionSelect" class="form-select">
+                            <option value="Approved">Approved (Затвердити)</option>
+                            <option value="Rejected">Rejected (Відхилити)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reviewCommentInput">Коментар (обов'язковий при Rejected)</label>
+                        <textarea id="reviewCommentInput" rows="2" placeholder="Коментар рецензента..."></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary btn-sm" id="submitReviewBtn">Зберегти рецензію</button>
+                    </div>
+                </form>
+
+                <form id="reopenForm" class="sub-form" novalidate>
+                    <h4>Повернути на доопрацювання</h4>
+                    <div class="form-group">
+                        <label for="reopenReasonInput">Причина повернення (мін. 5 символів)</label>
+                        <input type="text" id="reopenReasonInput" placeholder="Наприклад: Оновити додаток до договору" />
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-secondary btn-sm" id="reopenDocBtn">Повернути у Draft</button>
+                    </div>
+                </form>
+
+                <div class="reviews-section">
+                    <h4>Історія рецензій</h4>
+                    <div id="docReviewsList"></div>
+                </div>
             </div>
         </section>
 
@@ -150,7 +212,7 @@
                             <span class="muted" id="typesPageInfo">Сторінка 1</span>
                             <button type="button" class="btn btn-secondary btn-sm" id="nextTypesPageBtn">Наступна</button>
                         </div>
-                        <table class="data-table">
+                        <table class="data-table" id="typesTable">
                             <thead>
                                 <tr>
                                     <th>Назва</th>
