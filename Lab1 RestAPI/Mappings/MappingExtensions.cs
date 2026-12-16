@@ -15,7 +15,25 @@ namespace Lab1_RestAPI.Mappings
                 Title = doc.Title,
                 Content = doc.Content,
                 CreatedAt = doc.CreatedAt,
-                Types = doc.DocumentTypes?.Select(t => t.ToDto()).ToList() ?? new()
+                Status = doc.Status,
+                Types = doc.DocumentTypes?.Select(t => t.ToDto()).ToList() ?? new(),
+                Reviews = doc.Reviews?.Select(r => r.ToDto()).ToList() ?? new()
+            };
+        }
+
+        public static DocumentReviewResponseDto ToDto(this DocumentReview review)
+        {
+            if (review == null) return null!;
+
+            return new DocumentReviewResponseDto
+            {
+                Id = review.Id,
+                DocumentId = review.DocumentId,
+                ReviewerName = review.ReviewerName,
+                Decision = review.Decision,
+                Comment = review.Comment,
+                CreatedAt = review.CreatedAt,
+                ReviewedAt = review.ReviewedAt
             };
         }
 
@@ -31,14 +49,12 @@ namespace Lab1_RestAPI.Mappings
             };
         }
 
-
         public static Document ToEntity(this DocumentCreateDto dto, IEnumerable<DocumentType> types)
         {
-            var document = new Document(dto.Title, dto.Content, dto.CreatedAt)
+            return new Document(dto.Title, dto.Content, dto.CreatedAt, DocumentStatus.Draft)
             {
                 DocumentTypes = types.ToList()
             };
-            return document;
         }
 
         public static DocumentType ToEntity(this DocumentTypeCreateDto dto)

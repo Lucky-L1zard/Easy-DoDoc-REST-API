@@ -22,7 +22,7 @@ namespace Lab1_RestAPI.Models
             set
             {
                 if (string.IsNullOrWhiteSpace(value))
-                    throw new ArgumentException("Назва документа не може бути порожньою.");
+                    throw new ArgumentException("Назва документа не може бути порожньою.", nameof(value));
                 _title = value.Trim();
             }
         }
@@ -38,20 +38,25 @@ namespace Lab1_RestAPI.Models
             get => _createdAt;
             set
             {
-                if (value > DateTime.Now)
-                    throw new ArgumentException("Дата створення не може перевищувати теперішню.");
+                if (value > DateTime.Now.AddMinutes(1))
+                    throw new ArgumentException("Дата створення не може перевищувати теперішню.", nameof(value));
                 _createdAt = value;
             }
         }
 
+        public DocumentStatus Status { get; set; } = DocumentStatus.Draft;
+
         public ICollection<DocumentType> DocumentTypes { get; set; } = new List<DocumentType>();
 
-        public Document(string title, string content, DateTime createdAt)
+        public ICollection<DocumentReview> Reviews { get; set; } = new List<DocumentReview>();
+
+        public Document(string title, string content, DateTime createdAt, DocumentStatus status = DocumentStatus.Draft)
         {
             _id = Guid.NewGuid();
             Title = title;
             Content = content;
             CreatedAt = createdAt;
+            Status = status;
         }
 
         public Document()

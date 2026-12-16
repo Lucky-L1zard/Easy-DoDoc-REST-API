@@ -4,6 +4,7 @@ using Lab1_RestAPI.Configuration;
 using Lab1_RestAPI.Data;
 using Lab1_RestAPI.Data.Repositories;
 using Lab1_RestAPI.Data.Validators;
+using Lab1_RestAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Text;
 
@@ -20,6 +21,7 @@ builder.Services
     .Bind(builder.Configuration.GetSection(DocumentManagementSettings.SectionName))
     .ValidateOnStart();
 
+builder.Services.AddScoped<IDocumentWorkflowService, DocumentWorkflowService>();
 builder.Services.AddMemoryCache();
 
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();

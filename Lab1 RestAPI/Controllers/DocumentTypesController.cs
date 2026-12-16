@@ -2,6 +2,7 @@
 using Lab1_RestAPI.Data.DTOs;
 using Lab1_RestAPI.Data.Repositories;
 using Lab1_RestAPI.Mappings;
+using Lab1_RestAPI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -12,15 +13,18 @@ namespace Lab1_RestAPI.Controllers
     public class DocumentTypesController : ControllerBase
     {
         private readonly IDocumentTypeRepository _documentTypeRepository;
+        private readonly IDocumentWorkflowService _workflowService;
         private readonly DocumentManagementSettings _settings;
         private readonly ILogger<DocumentTypesController> _logger;
 
         public DocumentTypesController(
             IDocumentTypeRepository documentTypeRepository,
+            IDocumentWorkflowService workflowService,
             IOptions<DocumentManagementSettings> settings,
             ILogger<DocumentTypesController> logger)
         {
             _documentTypeRepository = documentTypeRepository;
+            _workflowService = workflowService;
             _settings = settings.Value;
             _logger = logger;
         }
@@ -114,11 +118,19 @@ namespace Lab1_RestAPI.Controllers
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> DeleteType(Guid id)
         {
-            var type = await _documentTypeRepository.GetByIdAsync(id);
-            if (type == null) return NotFound(new { error = "Тип документа не знайдено." });
-
-            await _documentTypeRepository.DeleteAsync(id);
-            return NoContent();
+            try
+            {
+                await _workflowService.DeleteDocumentTypeSafelyAsync(id);
+                return NoContent();
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { error = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
         }
 
         [HttpGet("{id:guid}/documents")]

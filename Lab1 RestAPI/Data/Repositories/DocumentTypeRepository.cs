@@ -91,6 +91,14 @@ namespace Lab1_RestAPI.Data.Repositories
             return type;
         }
 
+        public async Task<DocumentType?> GetByIdWithDocumentsAndTypesAsync(Guid id)
+        {
+            return await _context.DocumentTypes
+                .Include(t => t.Documents)
+                    .ThenInclude(d => d.DocumentTypes)
+                .FirstOrDefaultAsync(t => t.Id == id);
+        }
+
         public async Task AddAsync(DocumentType entity)
         {
             _logger.LogInformation("Додавання нового типу документа '{Name}' (ID {TypeId}).", entity.Name, entity.Id);

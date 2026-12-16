@@ -7,6 +7,7 @@ namespace Lab1_RestAPI.Data
     {
         public DbSet<Document> Documents => Set<Document>();
         public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+        public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
 
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
@@ -20,6 +21,12 @@ namespace Lab1_RestAPI.Data
                 .HasMany(d => d.DocumentTypes)
                 .WithMany(t => t.Documents)
                 .UsingEntity(j => j.ToTable("DocumentToDocumentTypes"));
+
+            modelBuilder.Entity<DocumentReview>()
+                .HasOne(r => r.Document)
+                .WithMany(d => d.Reviews)
+                .HasForeignKey(r => r.DocumentId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

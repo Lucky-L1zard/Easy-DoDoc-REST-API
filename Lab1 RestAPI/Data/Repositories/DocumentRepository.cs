@@ -29,73 +29,59 @@ namespace Lab1_RestAPI.Data.Repositories
             _settings = settings.Value;
         }
 
-        private MemoryCacheEntryOptions CreateCacheOptions()
+        private MemoryCacheEntryOptions CreateCacheOptions() => new()
         {
-            return new MemoryCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_settings.CacheDurationMinutes)
-            };
-        }
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_settings.CacheDurationMinutes)
+        };
 
         public async Task<IEnumerable<Document>> GetAllAsync()
         {
-            _logger.LogInformation("Отримання списку всіх документів (кешування увімкнено: {EnableCaching}).", _settings.EnableCaching);
-
             if (_settings.EnableCaching && _cache.TryGetValue(AllDocumentsCacheKey, out IEnumerable<Document>? cachedDocs) && cachedDocs != null)
-            {
-                _logger.LogInformation("Список документів ({Count} шт.) повернуто з кешу за ключем '{CacheKey}'.", cachedDocs.Count(), AllDocumentsCacheKey);
                 return cachedDocs;
-            }
 
-            var documents = await _context.Documents.AsNoTracking().Include(d => d.DocumentTypes).ToListAsync();
-
-            _logger.LogInformation("Отримано {Count} документів із бази даних.", documents.Count);
+            var documents = await _context.Documents
+                .AsNoTracking()
+                .Include(d => d.DocumentTypes)
+                .Include(d => d.Reviews)
+                .ToListAsync();
 
             if (_settings.EnableCaching)
-            {
                 _cache.Set(AllDocumentsCacheKey, documents, CreateCacheOptions());
-                _logger.LogInformation("Список документів збережено в кеш за ключем '{CacheKey}' на {Minutes} хв.",
-                    AllDocumentsCacheKey, _settings.CacheDurationMinutes);
-            }
 
             return documents;
         }
 
         public async Task<Document?> GetByIdAsync(Guid id)
         {
-            _logger.LogInformation("Отримання документа з ID {DocumentId}.", id);
-
             var cacheKey = GetDocumentByIdCacheKey(id);
             if (_settings.EnableCaching && _cache.TryGetValue(cacheKey, out Document? cachedDoc))
-            {
-                _logger.LogInformation("Документ з ID {DocumentId} знайдено в кеші за ключем '{CacheKey}'.", id, cacheKey);
                 return cachedDoc;
-            }
 
-            var document = await _context.Documents.AsNoTracking().Include(d => d.DocumentTypes).FirstOrDefaultAsync(d => d.Id == id);
+            var document = await _context.Documents
+                .AsNoTracking()
+                .Include(d => d.DocumentTypes)
+                .Include(d => d.Reviews)
+                .FirstOrDefaultAsync(d => d.Id == id);
 
             if (document == null)
-            {
-                _logger.LogWarning("Документ з ID {DocumentId} не знайдено в базі даних.", id);
                 return null;
-            }
-
-            _logger.LogInformation("Документ з ID {DocumentId} знайдено в базі даних.", id);
 
             if (_settings.EnableCaching)
-            {
                 _cache.Set(cacheKey, document, CreateCacheOptions());
-                _logger.LogInformation("Документ з ID {DocumentId} збережено в кеш на {Minutes} хв.", id, _settings.CacheDurationMinutes);
-            }
 
             return document;
         }
 
+        public async Task<Document?> GetByIdWithDetailsAsync(Guid id)
+        {
+            return await _context.Documents
+                .Include(d => d.DocumentTypes)
+                .Include(d => d.Reviews)
+                .FirstOrDefaultAsync(d => d.Id == id);
+        }
+
         public async Task AddAsync(Document entity)
         {
-            _logger.LogInformation("Додавання нового документа '{Title}' (ID {DocumentId}) з {TypeCount} типами.",
-                entity.Title, entity.Id, entity.DocumentTypes.Count);
-
             await _context.Documents.AddAsync(entity);
             await _context.SaveChangesAsync();
 
@@ -105,9 +91,10 @@ namespace Lab1_RestAPI.Data.Repositories
 
         public async Task UpdateAsync(Document entity)
         {
-            _logger.LogInformation("Оновлення документа з ID {DocumentId}.", entity.Id);
-
-            var trackedDocument = await _context.Documents.Include(d => d.DocumentTypes).FirstOrDefaultAsync(d => d.Id == entity.Id);
+            var trackedDocument = await _context.Documents
+                .Include(d => d.DocumentTypes)
+                .Include(d => d.Reviews)
+                .FirstOrDefaultAsync(d => d.Id == entity.Id);
 
             if (trackedDocument == null)
             {
@@ -120,6 +107,7 @@ namespace Lab1_RestAPI.Data.Repositories
             trackedDocument.Title = entity.Title;
             trackedDocument.Content = entity.Content;
             trackedDocument.CreatedAt = entity.CreatedAt;
+            trackedDocument.Status = entity.Status;
 
             trackedDocument.DocumentTypes.Clear();
             foreach (var type in entity.DocumentTypes)
@@ -127,58 +115,62 @@ namespace Lab1_RestAPI.Data.Repositories
                 trackedDocument.DocumentTypes.Add(type);
             }
 
+            var incomingReviewIds = entity.Reviews.Select(r => r.Id).ToHashSet();
+            var toRemove = trackedDocument.Reviews.Where(r => !incomingReviewIds.Contains(r.Id)).ToList();
+            foreach (var oldReview in toRemove)
+            {
+                trackedDocument.Reviews.Remove(oldReview);
+                _context.DocumentReviews.Remove(oldReview);
+            }
+
+            foreach (var review in entity.Reviews)
+            {
+                var existingReview = trackedDocument.Reviews.FirstOrDefault(r => r.Id == review.Id);
+                if (existingReview == null)
+                {
+                    review.DocumentId = trackedDocument.Id;
+                    trackedDocument.Reviews.Add(review);
+                }
+            }
+
             await _context.SaveChangesAsync();
 
             var currentTypeIds = trackedDocument.DocumentTypes.Select(t => t.Id);
             InvalidateDocumentCache(entity.Id, currentTypeIds, previousTypeIds);
-
             _logger.LogInformation("Документ з ID {DocumentId} успішно оновлено та інвалідовано кеш.", entity.Id);
         }
 
         public async Task DeleteAsync(Guid id)
         {
-            _logger.LogInformation("Видалення документа з ID {DocumentId}.", id);
-
-            var document = await _context.Documents.Include(d => d.DocumentTypes).FirstOrDefaultAsync(d => d.Id == id);
+            var document = await _context.Documents
+                .Include(d => d.DocumentTypes)
+                .FirstOrDefaultAsync(d => d.Id == id);
 
             if (document != null)
             {
                 var relatedTypeIds = document.DocumentTypes.Select(t => t.Id).ToList();
-
                 _context.Documents.Remove(document);
                 await _context.SaveChangesAsync();
 
                 InvalidateDocumentCache(id, relatedTypeIds);
-                _logger.LogInformation("Документ з ID {DocumentId} видалено, пов'язаний кеш ({TypeCount} типів) очищено.",
-                    id, relatedTypeIds.Count);
-            }
-            else
-            {
-                _logger.LogWarning("Спроба видалити неіснуючий документ з ID {DocumentId}.", id);
+                _logger.LogInformation("Документ з ID {DocumentId} видалено, кеш очищено.", id);
             }
         }
 
         public async Task<IEnumerable<DocumentType>> GetTypesByDocumentAsync(Guid documentId)
         {
-            _logger.LogInformation("Отримання типів для документа з ID {DocumentId}.", documentId);
-
             var cacheKey = GetTypesByDocumentCacheKey(documentId);
             if (_settings.EnableCaching && _cache.TryGetValue(cacheKey, out IEnumerable<DocumentType>? cachedTypes) && cachedTypes != null)
-            {
-                _logger.LogInformation("Типи ({Count} шт.) для документа {DocumentId} отримано з кешу.", cachedTypes.Count(), documentId);
                 return cachedTypes;
-            }
 
-            var document = await _context.Documents.AsNoTracking().Include(d => d.DocumentTypes).FirstOrDefaultAsync(d => d.Id == documentId);
+            var document = await _context.Documents
+                .AsNoTracking()
+                .Include(d => d.DocumentTypes)
+                .FirstOrDefaultAsync(d => d.Id == documentId);
 
             var types = document?.DocumentTypes?.ToList() ?? new List<DocumentType>();
-            _logger.LogInformation("Для документа {DocumentId} знайдено {Count} типів у базі даних.", documentId, types.Count);
-
             if (_settings.EnableCaching)
-            {
                 _cache.Set(cacheKey, types, CreateCacheOptions());
-                _logger.LogInformation("Типи для документа {DocumentId} збережено в кеш на {Minutes} хв.", documentId, _settings.CacheDurationMinutes);
-            }
 
             return types;
         }
@@ -196,9 +188,7 @@ namespace Lab1_RestAPI.Data.Repositories
             if (previousTypeIds != null)
             {
                 foreach (var oldTypeId in previousTypeIds)
-                {
                     allAffectedTypeIds.Add(oldTypeId);
-                }
             }
 
             foreach (var typeId in allAffectedTypeIds)
