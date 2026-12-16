@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Lab1 RestAPI", "Lab1 RestAP
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EasyDoDoc.UnitTests", "EasyDoDoc.UnitTests\EasyDoDoc.UnitTests.csproj", "{91E86AC7-8904-402B-8D40-849DD9D28745}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EasyDoDoc.UiTests", "EasyDoDoc.UiTests\EasyDoDoc.UiTests.csproj", "{CD966627-9F28-419C-8CAD-800A8A1173DB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +43,18 @@ Global
 		{91E86AC7-8904-402B-8D40-849DD9D28745}.Release|x64.Build.0 = Release|Any CPU
 		{91E86AC7-8904-402B-8D40-849DD9D28745}.Release|x86.ActiveCfg = Release|Any CPU
 		{91E86AC7-8904-402B-8D40-849DD9D28745}.Release|x86.Build.0 = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|x64.Build.0 = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Debug|x86.Build.0 = Debug|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|x64.ActiveCfg = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|x64.Build.0 = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|x86.ActiveCfg = Release|Any CPU
+		{CD966627-9F28-419C-8CAD-800A8A1173DB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
