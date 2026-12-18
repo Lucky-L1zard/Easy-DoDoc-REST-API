@@ -115,20 +115,25 @@ namespace EasyDoDoc.UiTests
             SwitchToDocumentsTab();
         }
 
-
         public void SelectTypeCheckboxByLabel(string typeName)
         {
-            var checkbox = Wait.Until(d =>
+            Wait.Until(d =>
             {
                 var labels = d.FindElements(By.CssSelector("#docTypesCheckboxes label.checkbox-item"));
-                var match = labels.FirstOrDefault(l => l.Text.Trim().Equals(typeName, StringComparison.Ordinal));
-                return match?.FindElement(By.CssSelector("input[type='checkbox']"));
-            })!;
+                var targetLabel = labels.FirstOrDefault(l =>
+                    l.Text.Trim().Equals(typeName, StringComparison.Ordinal));
+                if (targetLabel == null) return false;
 
-            if (!checkbox.Selected)
-            {
-                checkbox.Click();
-            }
+                var checkbox = targetLabel.FindElement(By.CssSelector("input[type='checkbox']"));
+                if (!checkbox.Selected)
+                {
+                    ((IJavaScriptExecutor)Driver).ExecuteScript(
+                        "arguments[0].scrollIntoView({block: 'center'});", targetLabel);
+                    targetLabel.Click();
+                }
+
+                return checkbox.Selected;
+            });
         }
 
         public void CreateDocument(string title, string content, params string[] typeNames)
@@ -273,10 +278,21 @@ namespace EasyDoDoc.UiTests
 
         public string GetDocumentRowText(string title)
         {
-            var row = Wait.Until(d =>
-                d.FindElements(DocumentsTableRows)
-                    .FirstOrDefault(r => r.Text.Contains(title, StringComparison.Ordinal)))!;
-            return row.Text;
+            try
+            {
+                var row = Wait.Until(d =>
+                    d.FindElements(DocumentsTableRows)
+                        .FirstOrDefault(r => r.Text.Contains(title, StringComparison.Ordinal)))!;
+                return row.Text;
+            }
+            catch (WebDriverTimeoutException ex)
+            {
+                var alert = GetCurrentAlertText();
+                var rowsPreview = string.Join(" | ", Driver.FindElements(DocumentsTableRows).Select(r => r.Text.Replace("\r\n", " ")));
+                throw new WebDriverTimeoutException(
+                    $"{ex.Message} | Title='{title}' | Alert='{alert}' | Rows=[{rowsPreview}]",
+                    ex);
+            }
         }
 
         public int GetReviewsCount()
@@ -295,17 +311,40 @@ namespace EasyDoDoc.UiTests
 
         public string WaitForDocumentRowContains(string title, string expectedSubstring)
         {
-            var row = Wait.Until(d =>
-                d.FindElements(DocumentsTableRows)
-                    .FirstOrDefault(r => r.Text.Contains(title, StringComparison.Ordinal) &&
-                                         r.Text.Contains(expectedSubstring, StringComparison.Ordinal)))!;
-            return row.Text;
+            try
+            {
+                var row = Wait.Until(d =>
+                    d.FindElements(DocumentsTableRows)
+                        .FirstOrDefault(r => r.Text.Contains(title, StringComparison.Ordinal) &&
+                                             r.Text.Contains(expectedSubstring, StringComparison.Ordinal)))!;
+                return row.Text;
+            }
+            catch (WebDriverTimeoutException ex)
+            {
+                var alert = GetCurrentAlertText();
+                var rowsPreview = string.Join(" | ", Driver.FindElements(DocumentsTableRows).Select(r => r.Text.Replace("\r\n", " ")));
+                throw new WebDriverTimeoutException(
+                    $"{ex.Message} | Title='{title}', Expected='{expectedSubstring}' | Alert='{alert}' | Rows=[{rowsPreview}]",
+                    ex);
+            }
         }
 
         public int WaitForReviewsCount(int expectedCount)
         {
-            Wait.Until(d => d.FindElements(ReviewsListItems).Count == expectedCount);
-            return Driver.FindElements(ReviewsListItems).Count;
+            try
+            {
+                Wait.Until(d => d.FindElements(ReviewsListItems).Count == expectedCount);
+                return Driver.FindElements(ReviewsListItems).Count;
+            }
+            catch (WebDriverTimeoutException ex)
+            {
+                var alert = GetCurrentAlertText();
+                var actualCount = Driver.FindElements(ReviewsListItems).Count;
+                var reviewsText = GetReviewsListText().Replace("\r\n", " ");
+                throw new WebDriverTimeoutException(
+                    $"{ex.Message} | ExpectedCount={expectedCount}, ActualCount={actualCount} | Alert='{alert}' | ReviewsText='{reviewsText}'",
+                    ex);
+            }
         }
 
 

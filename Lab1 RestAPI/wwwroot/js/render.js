@@ -121,8 +121,15 @@ export function renderDocTypeCheckboxes() {
 }
 
 export function getSelectedTypeIdsFromForm() {
-    return Array.from(state.selectedTypeIds);
+    const ids = new Set(state.selectedTypeIds);
+    if (els.docTypesCheckboxes) {
+        const checkedBoxes = els.docTypesCheckboxes.querySelectorAll('input[type="checkbox"]:checked');
+        checkedBoxes.forEach(cb => ids.add(String(cb.value)));
+    }
+    return Array.from(ids);
 }
+
+
 
 function getFilteredDocuments() {
     const statusFilter = state.filters.status || "ALL";
