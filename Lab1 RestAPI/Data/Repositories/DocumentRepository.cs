@@ -102,34 +102,56 @@ namespace Lab1_RestAPI.Data.Repositories
                 return;
             }
 
-            var previousTypeIds = trackedDocument.DocumentTypes.Select(t => t.Id).ToList();
+            var previousTypeIds = trackedDocument.DocumentTypes.Select(t => t.Id).ToHashSet();
+            var incomingTypeIds = entity.DocumentTypes.Select(t => t.Id).ToHashSet();
+
+            if (!ReferenceEquals(trackedDocument, entity) && !previousTypeIds.SetEquals(incomingTypeIds))
+            {
+                trackedDocument.DocumentTypes.Clear();
+                foreach (var typeId in incomingTypeIds)
+                {
+                    var trackedType = await _context.DocumentTypes.FindAsync(typeId);
+                    if (trackedType != null)
+                    {
+                        trackedDocument.DocumentTypes.Add(trackedType);
+                    }
+                }
+            }
 
             trackedDocument.Title = entity.Title;
             trackedDocument.Content = entity.Content;
             trackedDocument.CreatedAt = entity.CreatedAt;
             trackedDocument.Status = entity.Status;
 
-            trackedDocument.DocumentTypes.Clear();
-            foreach (var type in entity.DocumentTypes)
-            {
-                trackedDocument.DocumentTypes.Add(type);
-            }
-
             var incomingReviewIds = entity.Reviews.Select(r => r.Id).ToHashSet();
-            var toRemove = trackedDocument.Reviews.Where(r => !incomingReviewIds.Contains(r.Id)).ToList();
-            foreach (var oldReview in toRemove)
+            var reviewsToRemove = trackedDocument.Reviews
+                .Where(r => !incomingReviewIds.Contains(r.Id))
+                .ToList();
+
+            foreach (var oldReview in reviewsToRemove)
             {
                 trackedDocument.Reviews.Remove(oldReview);
                 _context.DocumentReviews.Remove(oldReview);
             }
 
+            var dbReviewIds = await _context.DocumentReviews
+                .AsNoTracking()
+                .Where(r => r.DocumentId == trackedDocument.Id)
+                .Select(r => r.Id)
+                .ToListAsync();
+
+            var dbReviewIdSet = dbReviewIds.ToHashSet();
+
             foreach (var review in entity.Reviews)
             {
-                var existingReview = trackedDocument.Reviews.FirstOrDefault(r => r.Id == review.Id);
-                if (existingReview == null)
+                if (!dbReviewIdSet.Contains(review.Id))
                 {
                     review.DocumentId = trackedDocument.Id;
-                    trackedDocument.Reviews.Add(review);
+                    if (!trackedDocument.Reviews.Any(r => r.Id == review.Id))
+                    {
+                        trackedDocument.Reviews.Add(review);
+                    }
+                    _context.Entry(review).State = EntityState.Added;
                 }
             }
 
